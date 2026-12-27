@@ -4,18 +4,20 @@ import { useLayoutEffect, useState } from "react";
 import { f1DriverByResult, f1TeamByResult, isF1Pick, isPickedRow } from "@/lib/f1-grid";
 import { f1DriverName, f1Status, scoreText } from "@/lib/results";
 import type { F1Result } from "@/lib/types";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useApp } from "@/lib/store";
 import { cityForTz, REMINDER_LEADS } from "@/lib/catalog";
 import { googleCalendarUrl, isApplePhone } from "@/lib/calendar";
 import { loadEvent, loadedEvent } from "@/lib/event-load";
 import { eventDay, eventStatus, eventSubtitle, isOff } from "@/lib/events";
+import { canShare, shareUrl } from "@/lib/links";
 import { formatDayLong, formatDuration, formatTime, offsetLabel } from "@/lib/time";
 import { getWebApp, haptic } from "@/lib/telegram";
 import { EventHero, useCloseEvent } from "@/components/event-link";
 import { BackButton, Guard, LoadError, Logo } from "@/components/ui";
 import { useReminder } from "@/components/event-rows";
-import { IconCalendar } from "@/components/icons";
+import { IconCalendar, IconNext, IconShare } from "@/components/icons";
 import type { SportEvent } from "@/lib/types";
 
 function EventView({ e }: { e: SportEvent }) {
@@ -28,6 +30,9 @@ function EventView({ e }: { e: SportEvent }) {
   const off = isOff(e);
   // Назначена только дата: ни времени, ни обратного отсчёта, ни кнопки календаря
   const tbd = !!e.timeTbd && status === "scheduled";
+  // Событием поделились, а настройку человек ещё не прошёл: время — по поясу устройства, напоминать ему бот пока не может
+  const guest = !profile.onboarded;
+  const shareable = (status === "scheduled" || status === "live") && canShare(e.id);
   const time = tbd ? "—" : formatTime(start, profile.tz);
   const sportName = m.sports[e.sport].name;
   // «Показывать счёт» выключен — результат скрыт, пока не нажмёшь «Показать»
@@ -55,6 +60,15 @@ function EventView({ e }: { e: SportEvent }) {
     // Браузер не указываем: иначе Android откроет его, даже если ссылку умеет открывать приложение Календарь
     if (wa) wa.openLink(url);
     else if (apple) window.location.href = url;
+    else window.open(url, "_blank", "noopener");
+  };
+
+  // Telegram спросит, кому отправить; друг по ссылке попадёт в бота и сразу откроет это событие
+  const share = () => {
+    haptic();
+    const url = shareUrl(e, profile.tz, lang);
+    const wa = getWebApp();
+    if (wa) wa.openTelegramLink(url);
     else window.open(url, "_blank", "noopener");
   };
 
@@ -140,7 +154,7 @@ function EventView({ e }: { e: SportEvent }) {
         <div className="kv"><span>{m.event.source}</span><span>{e.source}</span></div>
       </div>
 
-      {status === "scheduled" && (
+      {status === "scheduled" && !guest && (
         <div className="section">
           <span className="label">{m.event.remindTg}</span>
           <div className="chips">
@@ -153,12 +167,29 @@ function EventView({ e }: { e: SportEvent }) {
         </div>
       )}
 
-      {!off && !tbd && (
+      {(guest || !off) && (
         <div className="bottom">
-          <button type="button" className="btn-outline" onClick={addToCalendar}>
-            <IconCalendar /> {m.event.addCal}
-          </button>
-          <button type="button" className="btn-text" onClick={downloadIcs}>{m.event.ics}</button>
+          {guest && (
+            <>
+              <p className="sub">{m.event.guest}</p>
+              <Link href="/onboarding/timezone" className="btn-primary" onClick={() => haptic("light")}>
+                {m.event.guestGo} <IconNext />
+              </Link>
+            </>
+          )}
+          {shareable && (
+            <button type="button" className="btn-outline" onClick={share}>
+              <IconShare /> {m.event.share}
+            </button>
+          )}
+          {!off && !tbd && (
+            <>
+              <button type="button" className="btn-outline" onClick={addToCalendar}>
+                <IconCalendar /> {m.event.addCal}
+              </button>
+              <button type="button" className="btn-text" onClick={downloadIcs}>{m.event.ics}</button>
+            </>
+          )}
         </div>
       )}
     </main>
@@ -219,9 +250,10 @@ function EventPage() {
   return <EventView e={e} />;
 }
 
+/** Открыта и тем, кто приложение ещё не настроил: по ссылке друга они сразу видят событие */
 export default function Page() {
   return (
-    <Guard>
+    <Guard guests>
       <EventPage />
     </Guard>
   );

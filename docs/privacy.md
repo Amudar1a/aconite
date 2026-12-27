@@ -1,6 +1,6 @@
 # Политика конфиденциальности Aconite
 
-*Обновлено 24 декабря 2026 г. · [English version below](#privacy-policy-aconite)*
+*Обновлено 27 декабря 2026 г. · [English version below](#privacy-policy-aconite)*
 
 Aconite — Telegram-бот [@acon1te_bot](https://t.me/acon1te_bot) и мини-приложение с личным спортивным расписанием. Это некоммерческий проект: без рекламы, без платных функций, данные никому не продаются и не передаются.
 
@@ -10,9 +10,14 @@ Aconite — Telegram-бот [@acon1te_bot](https://t.me/acon1te_bot) и мини
 
 - **Telegram ID, имя, username и язык Telegram** — чтобы узнавать тебя и писать на твоём языке;
 - **настройки из приложения** — часовой пояс, дисциплины, выбранные команды, пилотов F1, время дайджеста, напоминания, пауза уведомлений и язык;
-- **служебные отметки** — время последнего визита, какие уведомления уже отправлены (чтобы не прислать дважды), заблокирован ли бот.
+- **служебные отметки** — время последнего визита, какие уведомления уже отправлены (чтобы не прислать дважды), заблокирован ли бот;
+- **метку ссылки, по которой ты пришёл** — например, `f1_prague`. Если событием с тобой поделился друг, сохраняется только дисциплина: ни имени друга, ни самого события мы не записываем.
 
-Мы **не** получаем и не храним номер телефона, переписку (кроме команд боту, которые сразу обрабатываются и не сохраняются), геолокацию, контакты, платёжные данные.
+Мы **не** получаем и не храним номер телефона, геолокацию, контакты, платёжные данные и твою переписку в Telegram. Команды боту сразу обрабатываются и не сохраняются.
+
+## Сообщения автору
+
+Обычный текст, который ты пишешь боту, он пересылает владельцу проекта вместе с твоим именем, username и Telegram ID, чтобы тебе можно было ответить. В базе эти сообщения не хранятся, но остаются в переписке владельца с ботом в Telegram. Команда /delete их не удаляет.
 
 ## Зачем
 
@@ -24,7 +29,8 @@ Aconite — Telegram-бот [@acon1te_bot](https://t.me/acon1te_bot) и мини
 
 - сколько людей пользуется ботом, сколько новых и сколько открывало приложение в каждый из дней;
 - сколько человек выбрали каждую дисциплину и самые популярные команды;
-- сколько человек прошли настройку и сколько заблокировали бота.
+- сколько человек прошли настройку и сколько заблокировали бота;
+- сколько человек пришло по каждой метке ссылки, сколько из них прошли настройку и продолжают заходить.
 
 Имён, Telegram ID и списка людей в статистике нет. Мы не записываем, что ты нажимаешь и какие матчи открываешь. Сторонних сервисов аналитики нет: числа считает сам сервер проекта.
 
@@ -44,13 +50,13 @@ Aconite — Telegram-бот [@acon1te_bot](https://t.me/acon1te_bot) и мини
 
 ## Связь
 
-Вопросы и просьбы — через [Issues в репозитории проекта](https://github.com/opusitach/aconite/issues).
+Вопросы и просьбы — просто напиши боту [@acon1te_bot](https://t.me/acon1te_bot) или создай [Issue в репозитории проекта](https://github.com/opusitach/aconite/issues): его увидят все.
 
 ---
 
 # Privacy Policy (Aconite)
 
-*Updated 24 December 2026*
+*Updated 27 December 2026*
 
 Aconite is the Telegram bot [@acon1te_bot](https://t.me/acon1te_bot) and mini app with a personal sports schedule. It is a non-commercial project: no ads, no paid features, and your data is never sold or shared.
 
@@ -60,9 +66,14 @@ When you open the app or message the bot, Telegram passes us part of your accoun
 
 - **Telegram ID, name, username and Telegram language** — to recognise you and reply in your language;
 - **your app settings** — time zone, sports, chosen teams and F1 drivers, digest time, reminders, notification pause and language;
-- **service records** — when you last visited, which notifications were already sent (so none is sent twice), and whether the bot is blocked.
+- **service records** — when you last visited, which notifications were already sent (so none is sent twice), and whether the bot is blocked;
+- **the label of the link you came from** — for example, `f1_prague`. If a friend shared an event with you, only the sport is stored: we record neither the friend's name nor the event itself.
 
-We do **not** receive or store your phone number, chats (bot commands are processed immediately and not saved), location, contacts or payment details.
+We do **not** receive or store your phone number, location, contacts, payment details or your Telegram chats. Bot commands are processed immediately and not saved.
+
+## Messages to the author
+
+Regular text you write to the bot is forwarded to the project owner together with your name, username and Telegram ID, so that you can get a reply. These messages are not kept in the database, but they stay in the owner's Telegram chat with the bot. /delete does not remove them.
 
 ## Why
 
@@ -74,7 +85,8 @@ In the statistics, the project owner sees only totals:
 
 - how many people use the bot, how many are new, and how many opened the app on each day;
 - how many people picked each sport, and the most popular teams;
-- how many people finished the setup and how many blocked the bot.
+- how many people finished the setup and how many blocked the bot;
+- how many people came from each link label, and how many of them finished the setup and keep visiting.
 
 The statistics contain no names, Telegram IDs or list of people. We do not record what you tap or which matches you open. There are no third-party analytics services: the project's own server does the counting.
 
@@ -94,4 +106,4 @@ The statistics contain no names, Telegram IDs or list of people. We do not recor
 
 ## Contact
 
-Questions and requests: [Issues in the project repository](https://github.com/opusitach/aconite/issues).
+Questions and requests: just write to the bot [@acon1te_bot](https://t.me/acon1te_bot), or open an [issue in the project repository](https://github.com/opusitach/aconite/issues), which is visible to everyone.

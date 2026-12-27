@@ -31,6 +31,8 @@ export interface TelegramWebApp {
   setBottomBarColor?(color: string): void;
   disableVerticalSwipes?(): void;
   openLink(url: string, opts?: { try_instant_view?: boolean }): void;
+  /** Ссылка t.me/… внутри Telegram */
+  openTelegramLink(url: string): void;
   downloadFile?(params: { url: string; file_name: string }, cb?: (ok: boolean) => void): void;
   BackButton: BottomButtonLike & { isVisible: boolean };
   HapticFeedback: {

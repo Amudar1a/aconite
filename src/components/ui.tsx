@@ -235,13 +235,14 @@ export function LoadError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Пока профиль не загружен — пусто; если не пройден онбординг — отправляем туда. */
-export function Guard({ children }: { children: React.ReactNode }) {
+/** Пока профиль не загружен — пусто; если не пройден онбординг — отправляем туда. guests — страница открыта и до него */
+export function Guard({ guests = false, children }: { guests?: boolean; children: React.ReactNode }) {
   const { ready, profile } = useApp();
   const router = useRouter();
+  const allowed = guests || profile.onboarded;
   useEffect(() => {
-    if (ready && !profile.onboarded) router.replace("/onboarding/timezone");
-  }, [ready, profile.onboarded, router]);
-  if (!ready || !profile.onboarded) return <main className="screen" />;
+    if (ready && !allowed) router.replace("/onboarding/timezone");
+  }, [ready, allowed, router]);
+  if (!ready || !allowed) return <main className="screen" />;
   return <>{children}</>;
 }

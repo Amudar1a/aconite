@@ -1,22 +1,35 @@
 /**
  * Команды бота: /start, /today, /next, /mute, /language, /help, /privacy, /delete. Выбор в /mute, /language
- * и подтверждение /delete — кнопками под сообщением. /stats — статистика, отвечает только владельцу (OWNER_TELEGRAM_ID). Сообщения забираются долгим опросом getUpdates, поэтому публичный адрес (webhook) не нужен — работает и с компьютера.
+ * и подтверждение /delete — кнопками под сообщением. /stats — статистика, отвечает только владельцу (OWNER_TELEGRAM_ID).
+ * /start бывает с меткой ссылки или событием, которым поделились (lib/links.ts). Обычный текст уходит автору (feedback.ts).
+ * Сообщения забираются долгим опросом getUpdates, поэтому публичный адрес (webhook) не нужен — работает и с компьютера.
  */
 import type { Profile } from "@/lib/types";
 import type { TelegramUser } from "@/lib/telegram";
 import { dayKey, formatDayMonth, formatTime } from "@/lib/time";
 import { db } from "../db";
 import { detectLang, isLang, LANGS, type Lang } from "@/lib/i18n";
+import { parseStart, SHARE } from "@/lib/links";
+import { getEvent } from "../events-repo";
 import { appUrl, tg, editMessage, sendMessage, escapeHtml, type InlineButton } from "../telegram-bot";
 import { getStats, isOwner, ownerId } from "../stats";
 import { deleteUser, mutedUntil, setLanguage, setMute, touchUser } from "../users-repo";
-import { digestText, langOf, nextEvent } from "./plan";
+import { digestText, langOf, nextEvent, sharedText } from "./plan";
 import { PRIVACY_URL, syncBotProfile } from "./bot-profile";
+import { fromOwner, textOnly, toOwner } from "./feedback";
 import { futureEvents, openButtons, upcomingEvents } from "./run";
 
 interface Update {
   update_id: number;
-  message?: { chat: { id: number; type: string }; from?: TelegramUser; text?: string };
+  message?: {
+    chat: { id: number; type: string };
+    from?: TelegramUser;
+    text?: string;
+    /** Сообщение, на которое ответили */
+    reply_to_message?: { from?: { is_bot?: boolean }; text?: string };
+    /** Общий у всех фото одного альбома */
+    media_group_id?: string;
+  };
   /** Нажатие кнопки под сообщением бота */
   callback_query?: {
     id: string;
@@ -29,6 +42,8 @@ interface Update {
 const DELETE_YES = "delete:yes";
 const DELETE_NO = "delete:no";
 const DAY_MS = 24 * 3600_000;
+/** Что человек может прислать вместо текста. Всё остальное без текста — служебные сообщения Telegram */
+const MEDIA = ["photo", "video", "video_note", "voice", "audio", "document", "sticker", "animation"];
 
 const COMMANDS: Record<Lang, { command: string; description: string }[]> = {
   ru: [
@@ -65,8 +80,11 @@ const TEXT = {
       "/today — что сегодня, /next — ближайшее событие.",
       "/mute — пауза уведомлений, /language — язык.",
       "/privacy — какие данные хранятся, /delete — удалить их.",
+      "",
+      "Вопрос, ошибка или идея? Просто напиши сюда, передам автору.",
     ].join("\n"),
     hello: (name: string) => `Привет${name ? `, ${name}` : ""}! Это <b>Aconite</b> — расписание футбола, F1, CS2 и Dota 2 в твоём часовом поясе.`,
+    shared: "С тобой поделились событием. Открой — покажу его в твоём времени:",
     setupFirst: "Сначала открой приложение и выбери дисциплины и команды.",
     nothingToday: "Сегодня по твоим командам и турнирам больше ничего нет.",
     nothingNext: "В ближайшее время по твоим командам и турнирам ничего не запланировано.",
@@ -81,8 +99,8 @@ const TEXT = {
     languageSet: "Готово, теперь бот и приложение на русском.",
     failed: "Что-то пошло не так. Попробуй ещё раз чуть позже.",
     unknown: "Не знаю такой команды. /help — что я умею.",
-    privacy: `Я храню твой Telegram ID, имя, username, язык Telegram и настройки (часовой пояс, дисциплины, команды, уведомления и их пауза). Ещё — когда ты заходишь, но в статистике видны только общие числа, без имён. Телефона и переписки у меня нет.\n\nПодробно — <a href="${PRIVACY_URL}">политика конфиденциальности</a>.\n/delete — удалить всё.`,
-    deleteAsk: "Удалить твой профиль? Пропадут часовой пояс, дисциплины, команды, настройки уведомлений и история отправленных сообщений. Вернуть их будет нельзя.",
+    privacy: `Я храню твой Telegram ID, имя, username, язык Telegram, метку ссылки, по которой ты пришёл, и настройки (часовой пояс, дисциплины, команды, уведомления и их пауза). Ещё — когда ты заходишь, но в статистике видны только общие числа, без имён. Телефона у меня нет.\n\nОбычные сообщения, которые ты пишешь сюда, я передаю автору вместе с твоим именем и ID. В базе их нет.\n\nПодробно — <a href="${PRIVACY_URL}">политика конфиденциальности</a>.\n/delete — удалить всё, что в базе.`,
+    deleteAsk: "Удалить твой профиль? Пропадут часовой пояс, дисциплины, команды, настройки и история уведомлений. Вернуть их будет нельзя.",
     deleteYes: "Удалить",
     deleteNo: "Отмена",
     deleteCancelled: "Профиль не удалён, всё осталось как было.",
@@ -101,8 +119,11 @@ const TEXT = {
       "/today — what's on today, /next — the next event.",
       "/mute — pause notifications, /language — language.",
       "/privacy — what data is stored, /delete — delete it.",
+      "",
+      "A question, a bug or an idea? Just write here, I'll pass it on to the author.",
     ].join("\n"),
     hello: (name: string) => `Hi${name ? `, ${name}` : ""}! This is <b>Aconite</b> — football, F1, CS2 and Dota 2 schedule in your time zone.`,
+    shared: "Someone shared an event with you. Open it to see it in your time:",
     setupFirst: "Open the app first and pick your sports and teams.",
     nothingToday: "Nothing else today for your teams and tournaments.",
     nothingNext: "Nothing is scheduled for your teams and tournaments in the near future.",
@@ -117,8 +138,8 @@ const TEXT = {
     languageSet: "Done, the bot and the app are now in English.",
     failed: "Something went wrong. Please try again a bit later.",
     unknown: "I don't know that command. /help — what I can do.",
-    privacy: `I store your Telegram ID, name, username, Telegram language and your settings (time zone, sports, teams, notifications and their pause). I also note when you last visited, but the statistics show only totals, without names. I have no phone number and no chats.\n\nDetails: <a href="${PRIVACY_URL}">privacy policy</a>.\n/delete — delete everything.`,
-    deleteAsk: "Delete your profile? Your time zone, sports, teams, notification settings and message history will be removed. This can't be undone.",
+    privacy: `I store your Telegram ID, name, username, Telegram language, the label of the link you came from and your settings (time zone, sports, teams, notifications and their pause). I also note when you last visited, but the statistics show only totals, without names. I have no phone number.\n\nRegular messages you write here go to the author together with your name and ID. They are not kept in the database.\n\nDetails: <a href="${PRIVACY_URL}">privacy policy</a>.\n/delete — delete everything in the database.`,
+    deleteAsk: "Delete your profile? Your time zone, sports, teams, notification settings and notification history will be removed. This can't be undone.",
     deleteYes: "Delete",
     deleteNo: "Cancel",
     deleteCancelled: "Your profile was not deleted, nothing has changed.",
@@ -201,24 +222,42 @@ async function handleButton(q: NonNullable<Update["callback_query"]>, log: (s: s
   }
 }
 
+let lastAlbum: string | undefined;
+
 async function handle(u: Update, log: (s: string) => void) {
   if (u.callback_query) return handleButton(u.callback_query, log);
   const msg = u.message;
-  if (!msg?.text || !msg.from || msg.chat.type !== "private") return;
-  const cmd = msg.text.trim().split(/\s+/)[0].replace(/@\w+$/, "").toLowerCase();
+  if (!msg?.from || msg.chat.type !== "private") return;
   const chat = msg.chat.id;
-  const profile = cmd.startsWith("/") ? await profileOf(msg.from.id) : null;
+  const profile = await profileOf(msg.from.id);
   // Язык из профиля, а до онбординга — язык Telegram
   const lang: Lang = profile?.lang ? langOf(profile) : detectLang(msg.from.language_code);
+  if (!msg.text) {
+    // Альбом приходит по одному фото — отвечаем на него один раз
+    const again = msg.media_group_id !== undefined && msg.media_group_id === lastAlbum;
+    lastAlbum = msg.media_group_id;
+    if (!again && MEDIA.some((kind) => kind in msg)) await textOnly(msg.from.id, lang);
+    return;
+  }
+  const [first, payload] = msg.text.trim().split(/\s+/);
+  const cmd = first.replace(/@\w+$/, "").toLowerCase();
   const t = TEXT[lang];
   const buttons = () => openButtons(undefined, lang);
 
   if (cmd === "/start") {
-    await touchUser(msg.from);
+    const { eventId, label } = parseStart(payload);
+    const shared = eventId ? await getEvent(eventId, lang) : null;
+    // Каким именно событием поделились, не записываем — только дисциплину
+    await touchUser(msg.from, eventId ? [SHARE, ...(shared ? [shared.sport] : [])].join("_") : label);
     // Снова запустил бота — снова можно писать
     await db().query("UPDATE users SET blocked_at = NULL WHERE telegram_id = $1", [msg.from.id]);
-    const name = escapeHtml(msg.from.first_name || "");
-    await sendMessage(chat, `${t.hello(name)}\n\n${t.help}`, await buttons());
+    const hello = t.hello(escapeHtml(msg.from.first_name || ""));
+    if (shared) {
+      const html = sharedText(shared, lang, profile?.tz);
+      await sendMessage(chat, profile?.onboarded ? html : `${hello}\n\n${t.shared}\n\n${html}`, await openButtons(shared.id, lang));
+      return;
+    }
+    await sendMessage(chat, `${hello}\n\n${t.help}`, await buttons());
     return;
   }
 
@@ -307,7 +346,13 @@ async function handle(u: Update, log: (s: string) => void) {
     return;
   }
 
-  if (cmd.startsWith("/")) await sendMessage(chat, t.unknown);
+  if (cmd.startsWith("/")) {
+    await sendMessage(chat, t.unknown);
+    return;
+  }
+
+  if (isOwner(msg.from.id)) await fromOwner(chat, msg.text, msg.reply_to_message?.from?.is_bot ? msg.reply_to_message.text : undefined, log);
+  else await toOwner(msg.from, msg.text, lang, log);
 }
 
 const OFFSET_KEY = "telegram_offset";

@@ -138,6 +138,12 @@ const ru = {
     remindTg: "Напомнить в Telegram",
     addCal: "ДОБАВИТЬ В КАЛЕНДАРЬ",
     ics: "Другой календарь: скачать файл",
+    share: "ПОДЕЛИТЬСЯ",
+    /** Последняя строка сообщения другу */
+    shareHint: "По ссылке — время в твоём часовом поясе",
+    /** Тому, кто открыл событие по ссылке друга и ещё не настроил приложение */
+    guest: "Выбери, за чем следишь: всё будет в твоём времени, а бот напомнит о начале.",
+    guestGo: "СОБРАТЬ СВОЁ РАСПИСАНИЕ",
     notFound: "Событие не найдено",
     notFoundSub: "Возможно, его перенесли или удалили.",
   },
@@ -337,6 +343,10 @@ const en: Messages = {
     remindTg: "Remind me in Telegram",
     addCal: "ADD TO CALENDAR",
     ics: "Other calendar: download file",
+    share: "SHARE",
+    shareHint: "Open the link to see it in your time zone",
+    guest: "Pick what you follow: everything in your time, with a reminder before it starts.",
+    guestGo: "SET UP MY SCHEDULE",
     notFound: "Event not found",
     notFoundSub: "It may have been rescheduled or removed.",
   },

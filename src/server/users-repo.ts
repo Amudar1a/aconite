@@ -1,4 +1,4 @@
-import type { Lang } from "@/lib/i18n";
+import { detectLang, type Lang } from "@/lib/i18n";
 import type { TelegramUser } from "@/lib/telegram";
 import { db } from "./db";
 
@@ -9,18 +9,32 @@ import { db } from "./db";
  */
 const REV = "((extract(epoch FROM created_at) * 1000000)::bigint::text || '.' || bot_rev)";
 
-/** Создать пользователя при первом входе или обновить имя и время последнего визита. Возвращает сохранённый профиль. */
-export async function touchUser(u: TelegramUser): Promise<{ profile: unknown | null; rev: string }> {
-  const { rows } = await db().query<{ profile: unknown | null; rev: string }>(
-    `INSERT INTO users (telegram_id, username, first_name, language_code)
-     VALUES ($1, $2, $3, $4)
+/**
+ * Создать пользователя при первом входе или обновить имя и время последнего визита. Возвращает сохранённый профиль.
+ * source — метка ссылки, по которой пришёл (lib/links.ts). Остаётся первая; тем, кто уже настроил приложение, не пишем.
+ */
+export async function touchUser(u: TelegramUser, source?: string): Promise<{ profile: unknown | null; rev: string; source: string | null }> {
+  const { rows } = await db().query<{ profile: unknown | null; rev: string; source: string | null }>(
+    `INSERT INTO users (telegram_id, username, first_name, language_code, source)
+     VALUES ($1, $2, $3, $4, $5)
      ON CONFLICT (telegram_id) DO UPDATE SET
        username = EXCLUDED.username, first_name = EXCLUDED.first_name,
-       language_code = EXCLUDED.language_code, last_seen_at = now()
-     RETURNING profile, ${REV} AS rev`,
-    [u.id, u.username ?? null, u.first_name ?? "", u.language_code ?? null],
+       language_code = EXCLUDED.language_code, last_seen_at = now(),
+       source = CASE WHEN users.source IS NULL AND users.profile->>'onboarded' IS DISTINCT FROM 'true'
+                     THEN EXCLUDED.source ELSE users.source END
+     RETURNING profile, ${REV} AS rev, source`,
+    [u.id, u.username ?? null, u.first_name ?? "", u.language_code ?? null, source ?? null],
   );
   return rows[0];
+}
+
+/** Язык пользователя: из профиля, а до настройки — язык Telegram. null — записи нет: удалил профиль, и бот обещал ему не писать */
+export async function userLang(telegramId: number): Promise<Lang | null> {
+  const { rows } = await db().query<{ lang: string | null }>(
+    "SELECT COALESCE(profile->>'lang', language_code) AS lang FROM users WHERE telegram_id = $1",
+    [telegramId],
+  );
+  return rows[0] ? detectLang(rows[0].lang) : null;
 }
 
 /**

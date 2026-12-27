@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { Profile, SportEvent, Team } from "./types";
+import type { Profile, SportEvent, SportId, Team } from "./types";
 import { f1PickById, isF1Pick } from "./f1-grid";
 import { detectTimezone } from "./time";
 import { getWebApp, type TelegramUser } from "./telegram";
@@ -18,8 +18,8 @@ const SAVE_DEBOUNCE_MS = 600;
 /** Как часто обновлять расписание в открытом приложении: источники сами обновляются раз в час и реже */
 const EVENTS_REFRESH_MS = 10 * 60_000;
 
-/** Привести сохранённый профиль (из браузера или с сервера) к текущей форме */
-function normalizeProfile(saved: Partial<Profile>): Profile {
+/** Привести сохранённый профиль (из браузера или с сервера) к текущей форме. sports — см. ServerProfile */
+function normalizeProfile(saved: Partial<Profile>, sports?: SportId[]): Profile {
   // Старые профили хранили id мок-команд без сведений о них — такие команды сбрасываем.
   if (!saved.teamCache) Object.assign(saved, { teams: [], teamCache: {} });
   // Дисциплины, ставшие недоступными (например, баскетбол), из профиля убираем
@@ -27,7 +27,7 @@ function normalizeProfile(saved: Partial<Profile>): Profile {
   // Профили до появления английского: язык по устройству
   if (!isLang(saved.lang)) saved.lang = deviceLang();
   if (!isThemePref(saved.theme)) delete saved.theme;
-  return { ...defaultProfile(), ...saved };
+  return { ...defaultProfile(sports), ...saved };
 }
 
 interface ServerProfile {
@@ -35,6 +35,8 @@ interface ServerProfile {
   profile: Profile | null;
   /** Метка записи: «создание.правка ботом» — меняется, если профиль удалили или изменили через бота */
   rev: string;
+  /** Дисциплины из ссылки, по которой пришёл новичок (links.ts): пока он не выбрал сам, отмечаем только их */
+  sports?: SportId[];
 }
 
 /** Профиль пользователя Telegram на сервере. undefined — сервер недоступен. */
@@ -44,8 +46,8 @@ async function fetchServerProfile(initData: string): Promise<ServerProfile | und
   try {
     const res = await fetch("/api/profile", { headers: { authorization: `tma ${initData}` }, signal: ctrl.signal });
     if (!res.ok) return undefined;
-    const data = (await res.json()) as { profile: Partial<Profile> | null; rev: string };
-    return { profile: data.profile ? normalizeProfile(data.profile) : null, rev: data.rev };
+    const data = (await res.json()) as { profile: Partial<Profile> | null; rev: string; sports?: SportId[] };
+    return { ...data, profile: data.profile ? normalizeProfile(data.profile, data.sports) : null };
   } catch {
     return undefined;
   } finally {
@@ -72,20 +74,20 @@ function putServerProfile(initData: string, profile: Profile, rev: string, keepa
   }).then((r) => r.status === 409, () => false);
 }
 
-/** Профиль по умолчанию: футбол, F1 и CS2 без выбранных команд (показываются все матчи дисциплины). */
 /** Язык устройства: Telegram, иначе браузер */
 function deviceLang(): Lang {
   const tgLang = getWebApp()?.initDataUnsafe.user?.language_code;
   return detectLang(tgLang ?? (typeof navigator !== "undefined" ? navigator.language : "ru"));
 }
 
-export function defaultProfile(): Profile {
+/** Профиль по умолчанию: футбол, F1 и CS2 (или дисциплины из ссылки) без выбранных команд — показываются все матчи дисциплины */
+export function defaultProfile(sports: SportId[] = ["football", "f1", "cs2"]): Profile {
   return {
     onboarded: false,
     lang: deviceLang(),
     tz: detectTimezone(),
     tzAuto: true,
-    sports: ["football", "f1", "cs2"],
+    sports,
     teams: [],
     teamCache: {},
     f1All: true,
@@ -148,7 +150,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const applyServer = useCallback((server: ServerProfile) => {
     revRef.current = server.rev;
     sentRef.current = server.profile ? JSON.stringify(server.profile) : "";
-    setProfile(server.profile ?? defaultProfile());
+    setProfile(server.profile ?? defaultProfile(server.sports));
   }, []);
 
   /**

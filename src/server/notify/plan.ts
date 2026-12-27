@@ -95,12 +95,22 @@ export function eventsForProfile(profile: Profile, events: SportEvent[]): SportE
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }
 
+/** «Ливерпуль — Тоттенхэм», у F1 — «Монако: Гонка» */
+const titleOf = (e: SportEvent) => (e.sport === "f1" ? `${e.shortName ?? e.tournament}: ${e.title}` : e.title);
+
+/** «Футбол · АПЛ · 18-й тур» */
+const subOf = (e: SportEvent, lang: Lang) =>
+  [messages(lang).sports[e.sport]?.name ?? sportById(e.sport).name, e.tournament, e.stage].filter(Boolean).join(" · ");
+
+/** «Суббота, 14 марта, 20:00» */
+const whenOf = (e: SportEvent, tz: string, lang: Lang) =>
+  `${escapeHtml(formatDayLong(eventDay(e, tz), lang))}, <b>${e.timeTbd ? T[lang].later : formatTime(new Date(e.startsAt), tz)}</b>`;
+
 /** «19:00 · АПЛ · Ливерпуль — Тоттенхэм» */
 function line(e: SportEvent, tz: string, lang: Lang): string {
   const time = e.timeTbd ? T[lang].later : formatTime(new Date(e.startsAt), tz);
   const tag = sportTag(e, lang);
-  const title = e.sport === "f1" ? `${e.shortName ?? e.tournament}: ${e.title}` : e.title;
-  return `<b>${time}</b> · ${escapeHtml(tag)} · ${escapeHtml(title)}`;
+  return `<b>${time}</b> · ${escapeHtml(tag)} · ${escapeHtml(titleOf(e))}`;
 }
 
 function list(events: SportEvent[], tz: string, lang: Lang): string {
@@ -132,16 +142,20 @@ export function nextEvent(profile: Profile, events: SportEvent[], now: Date): { 
   const min = Math.max(1, Math.round((start.getTime() - now.getTime()) / 60_000));
   const when =
     min >= 1440 ? t.inD(Math.floor(min / 1440), e.timeTbd ? 0 : Math.floor((min % 1440) / 60)) : min >= 60 ? t.inHM(Math.floor(min / 60), min % 60) : t.inMin(min);
-  const title = e.sport === "f1" ? `${e.shortName ?? e.tournament}: ${e.title}` : e.title;
-  const sub = [messages(lang).sports[e.sport]?.name ?? sportById(e.sport).name, e.tournament, e.stage].filter(Boolean).join(" · ");
   const same = future.slice(1).filter((x) => x.startsAt === e.startsAt);
   const html = [
-    `⏭ <b>${escapeHtml(title)}</b> — ${when}`,
-    `${escapeHtml(formatDayLong(eventDay(e, tz), lang))}, <b>${e.timeTbd ? t.later : formatTime(start, tz)}</b>`,
-    escapeHtml(sub),
+    `⏭ <b>${escapeHtml(titleOf(e))}</b> — ${when}`,
+    whenOf(e, tz, lang),
+    escapeHtml(subOf(e, lang)),
     ...(same.length ? ["", `${t.sameTime}:`, list(same, tz, lang)] : []),
   ].join("\n");
   return { html, eventId: e.id };
+}
+
+/** Событие, которым поделились. Пояс неизвестен, пока человек не открыл приложение, — тогда без времени */
+export function sharedText(e: SportEvent, lang: Lang, tz?: string): string {
+  const when = isOff(e) ? messages(lang).event.status[e.status] : tz && whenOf(e, tz, lang);
+  return [`<b>${escapeHtml(titleOf(e))}</b>`, when, escapeHtml(subOf(e, lang))].filter(Boolean).join("\n");
 }
 
 function leadFor(profile: Profile, e: SportEvent): ReminderLead | null {

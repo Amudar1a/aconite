@@ -1,4 +1,5 @@
 import { after, NextResponse, type NextRequest } from "next/server";
+import { sportsFromLabel } from "@/lib/links";
 import { hasDatabase } from "@/server/db";
 import { countVisit } from "@/server/stats";
 import { authFromRequest } from "@/server/telegram-auth";
@@ -34,15 +35,18 @@ function guard(req: NextRequest) {
   return { user: auth.user };
 }
 
-/** GET /api/profile — профиль пользователя Telegram (null, если ещё не сохранялся или удалён) и метка записи rev. Заодно регистрирует пользователя. */
+/**
+ * GET /api/profile — профиль пользователя Telegram (null, если ещё не сохранялся или удалён) и метка записи rev.
+ * sports — дисциплины из ссылки, по которой пришёл новичок: приложение отметит только их. Заодно регистрирует пользователя.
+ */
 export async function GET(req: NextRequest) {
   const g = guard(req);
   if (g.error) return g.error;
   try {
-    const saved = await touchUser(g.user);
+    const { source, ...saved } = await touchUser(g.user);
     // Счёт посещений — уже после ответа: открытие приложения он не задерживает и сломать не может
     after(() => countVisit(g.user.id).catch((err) => console.error("[stats] посещение:", err instanceof Error ? err.message || err.name : err)));
-    return NextResponse.json(saved);
+    return NextResponse.json({ ...saved, sports: sportsFromLabel(source) });
   } catch (err) {
     console.error("[profile] GET:", err instanceof Error ? err.message || err.name : err);
     return NextResponse.json({ error: "db error" }, { status: 503 });

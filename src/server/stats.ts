@@ -1,5 +1,6 @@
 import { SPORTS } from "@/lib/catalog";
 import { f1PickById } from "@/lib/f1-grid";
+import { SHARE } from "@/lib/links";
 import type { Stats } from "@/lib/stats";
 import { addDays, dayKey, isValidTimezone } from "@/lib/time";
 import type { SportId } from "@/lib/types";
@@ -9,6 +10,7 @@ import { getTeams } from "./teams-repo";
 /** Сколько дней на графике */
 const DAYS = 14;
 const TOP_TEAMS = 5;
+const TOP_SOURCES = 10;
 
 /** Telegram ID владельца бота (OWNER_TELEGRAM_ID). Не задан — статистику не видит никто */
 export function ownerId(): number | null {
@@ -46,7 +48,7 @@ export async function getStats(now = new Date()): Promise<Stats> {
   const weekAgo = addDays(today, -6);
   const from = addDays(today, 1 - DAYS);
 
-  const [people, visits, first, sports, teams] = await Promise.all([
+  const [people, visits, first, sports, teams, sources] = await Promise.all([
     db().query<{ total: number; new_week: number; week: number; onboarded: number; blocked: number }>(
       `SELECT count(*)::int AS total,
          count(*) FILTER (WHERE (created_at AT TIME ZONE $1)::date >= $2::date)::int AS new_week,
@@ -70,6 +72,14 @@ export async function getStats(now = new Date()): Promise<Stats> {
        WHERE profile->>'onboarded' = 'true' AND (profile->'sports') ? (profile->'teamCache'->t.id->>'sport')
        GROUP BY t.id ORDER BY people DESC, t.id LIMIT $1`,
       [TOP_TEAMS],
+    ),
+    // Пришедшие по «Поделиться» (share_cs2, share_f1…) — одной строкой
+    db().query<Stats["sources"][number]>(
+      `SELECT CASE WHEN split_part(source, '_', 1) = $2 THEN $2 ELSE source END AS label, count(*)::int AS people,
+         count(*) FILTER (WHERE profile->>'onboarded' = 'true')::int AS onboarded,
+         count(*) FILTER (WHERE visited_on >= $1::date AND blocked_at IS NULL)::int AS active
+       FROM users GROUP BY 1 ORDER BY people DESC, label LIMIT $3`,
+      [weekAgo, SHARE, TOP_SOURCES],
     ),
   ]);
 
@@ -98,6 +108,7 @@ export async function getStats(now = new Date()): Promise<Stats> {
       .map((s) => ({ id: s.id, people: bySport.get(s.id) ?? 0 }))
       .sort((a, b) => b.people - a.people),
     teams: teams.rows.map((t) => ({ id: t.id, name: f1PickById(t.id, "ru")?.name ?? names.get(t.id) ?? t.name ?? t.id, people: t.people })),
+    sources: sources.rows,
     blocked: p.blocked,
   };
 }

@@ -8,10 +8,10 @@ import { tg } from "../telegram-bot";
 
 export const PRIVACY_URL = "https://github.com/opusitach/aconite/blob/main/docs/privacy.md";
 
-const NAME = "Aconite";
-
 const TEXT = {
   ru: {
+    // Со словами, по которым ищут: «Aconite» пока никто не знает
+    name: "Aconite: расписание матчей",
     about: "Расписание футбола, F1, CS2 и Dota 2 в твоём часовом поясе. Дайджест и напоминания о матчах.",
     description: [
       "Aconite — личное спортивное расписание прямо в Telegram.",
@@ -26,6 +26,7 @@ const TEXT = {
     ].join("\n"),
   },
   en: {
+    name: "Aconite: match schedule",
     about: "Football, F1, CS2 and Dota 2 schedule in your time zone. Daily digest and match reminders.",
     description: [
       "Aconite is your personal sports schedule right in Telegram.",
@@ -70,12 +71,15 @@ async function ensureMenuButton(): Promise<boolean> {
 
 export async function syncBotProfile(): Promise<string[]> {
   const changed: string[] = [];
-  if (await ensure("getMyName", "name", "setMyName", NAME)) changed.push("имя");
   for (const { lang, t } of VARIANTS) {
     const tag = lang ?? "ru";
     if (await ensure("getMyShortDescription", "short_description", "setMyShortDescription", t.about, lang)) changed.push(`about (${tag})`);
     if (await ensure("getMyDescription", "description", "setMyDescription", t.description, lang)) changed.push(`описание (${tag})`);
   }
   if (await ensureMenuButton()) changed.push("кнопка «Расписание»");
+  // Имя — последним: если Telegram откажет из-за частых смен, остальное уже обновлено
+  for (const { lang, t } of VARIANTS) {
+    if (await ensure("getMyName", "name", "setMyName", t.name, lang)) changed.push(`имя (${lang ?? "ru"})`);
+  }
   return changed;
 }

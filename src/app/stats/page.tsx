@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { BackButton, LoadError } from "@/components/ui";
 import { sportById } from "@/lib/catalog";
+import { SHARE } from "@/lib/links";
 import type { Stats } from "@/lib/stats";
 import { getWebApp, haptic } from "@/lib/telegram";
 import { formatDayMonth, pluralRu } from "@/lib/time";
@@ -67,6 +68,29 @@ function Visits({ stats }: { stats: Stats }) {
   );
 }
 
+/** Какая ссылка сколько людей привела и сколько из них осталось */
+function Sources({ rows }: { rows: Stats["sources"] }) {
+  const name = (label: string | null) => (label === null ? "Без метки" : label === SHARE ? "От друзей" : label);
+  return (
+    <section className="section">
+      <h2 className={`label ${css.h}`}>Откуда пришли</h2>
+      <div className={css.card}>
+        <table className={css.sources}>
+          <thead>
+            <tr><th scope="col">Метка</th><th scope="col">Пришли</th><th scope="col">Настроили</th><th scope="col">Заходят</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((s) => (
+              <tr key={s.label ?? ""}><th scope="row">{name(s.label)}</th><td>{s.people}</td><td>{s.onboarded}</td><td>{s.active}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p className={css.note}>Заходят — открывали приложение за последние 7 дней и не заблокировали бота</p>
+      </div>
+    </section>
+  );
+}
+
 function Numbers({ stats }: { stats: Stats }) {
   return (
     <>
@@ -110,6 +134,9 @@ function Numbers({ stats }: { stats: Stats }) {
           </div>
         </section>
       )}
+
+      {/* Пока ни у кого нет метки, строка была бы одна и повторяла «Всего людей» */}
+      {stats.sources.some((s) => s.label !== null) && <Sources rows={stats.sources} />}
 
       <div className={css.pair}>
         <Tile label="Прошли настройку" value={`${percent(stats.onboarded, stats.total)}%`} note={`${stats.onboarded} из ${stats.total}`} />

@@ -19,6 +19,8 @@ export interface Stats {
   sports: { id: SportId; people: number }[];
   /** Самые популярные команды и пилоты */
   teams: { id: string; name: string; people: number }[];
+  /** Откуда пришли, по меткам ссылок (links.ts): всего, прошли настройку, открывали приложение за 7 дней. null — без метки */
+  sources: { label: string | null; people: number; onboarded: number; active: number }[];
   /** Заблокировали бота (узнаём, когда не доходит сообщение) */
   blocked: number;
 }
