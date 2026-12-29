@@ -9,7 +9,7 @@ import { escapeHtml, sendMessage, TelegramError } from "../telegram-bot";
 import { userLang } from "../users-repo";
 import { markBlocked } from "./run";
 
-const ISSUES_URL = "https://github.com/opusitach/aconite/issues";
+const ISSUES_URL = "https://github.com/Amudar1a/aconite/issues";
 /** Больше этого от одного человека за час не передаём, иначе через бота владельца можно завалить сообщениями */
 const PER_HOUR = 20;
 /** Telegram принимает до 4096 знаков, запас — на первую строку */

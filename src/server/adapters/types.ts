@@ -63,7 +63,7 @@ export interface Adapter {
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const UA = "Aconite/0.1 (+https://github.com/opusitach/aconite)";
+const UA = "Aconite/0.1 (+https://github.com/Amudar1a/aconite)";
 
 /** fetch JSON с нашим User-Agent, повтором при 429/5xx и таймаутом. */
 export async function fetchJson<T>(url: string, init: RequestInit = {}, attempts = 3): Promise<T> {

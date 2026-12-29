@@ -50,7 +50,7 @@ Aconite — Telegram-бот [@acon1te_bot](https://t.me/acon1te_bot) и мини
 
 ## Связь
 
-Вопросы и просьбы — просто напиши боту [@acon1te_bot](https://t.me/acon1te_bot) или создай [Issue в репозитории проекта](https://github.com/opusitach/aconite/issues): его увидят все.
+Вопросы и просьбы — просто напиши боту [@acon1te_bot](https://t.me/acon1te_bot) или создай [Issue в репозитории проекта](https://github.com/Amudar1a/aconite/issues): его увидят все.
 
 ---
 
@@ -106,4 +106,4 @@ The statistics contain no names, Telegram IDs or list of people. We do not recor
 
 ## Contact
 
-Questions and requests: just write to the bot [@acon1te_bot](https://t.me/acon1te_bot), or open an [issue in the project repository](https://github.com/opusitach/aconite/issues), which is visible to everyone.
+Questions and requests: just write to the bot [@acon1te_bot](https://t.me/acon1te_bot), or open an [issue in the project repository](https://github.com/Amudar1a/aconite/issues), which is visible to everyone.
