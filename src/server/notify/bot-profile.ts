@@ -6,7 +6,7 @@
  */
 import { tg } from "../telegram-bot";
 
-export const PRIVACY_URL = "https://github.com/opusitach/aconite/blob/main/docs/privacy.md";
+export const PRIVACY_URL = "https://github.com/Amudar1a/aconite/blob/main/docs/privacy.md";
 
 const TEXT = {
   ru: {
